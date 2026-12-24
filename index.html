@@ -62,7 +62,7 @@ label{display:block;font-weight:500;margin-top:14px}
 dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft);border-radius:12px;background:var(--sheet);padding:0 12px;margin-top:4px}
 .qty{display:flex;gap:8px;align-items:end}.qty button{width:48px;height:48px;flex:none;border-radius:12px;background:var(--chip);font-size:24px;font-weight:700}.qty input{text-align:center}
 .acts{display:flex;gap:8px;margin-top:20px}.acts .go{flex:1;height:48px}.acts button{padding:0 12px}
-#help{background:var(--chip);border-radius:18px;padding:14px 16px;margin:0 0 14px}#help ul{margin:8px 0 12px}#help li{padding:5px 0}#help .go{height:46px}
+#help{max-height:calc(100dvh - 24px);overflow:auto}#help ul{margin:8px 0 14px}#help li{padding:6px 0}#help .go{width:100%;height:50px}
 .pic{flex:none;width:56px;height:56px;padding:0;margin-inline-start:6px}.pic img{width:48px;height:48px;object-fit:cover;border-radius:10px;display:block;margin:auto}
 .photo{display:flex;align-items:center;gap:8px;margin-top:4px}.photo img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none}.photo button{background:var(--chip);border-radius:12px;padding:0 16px;height:48px}.photo #nopic{background:none;color:var(--red);padding:0 6px}
 #view{width:min(720px,calc(100vw - 24px));padding:14px;text-align:center}#view img{max-width:100%;max-height:68vh;min-width:min(260px,100%);object-fit:contain;border-radius:12px;display:block;margin:0 auto 10px}#view p{margin:0 0 10px}#view .go{width:100%}
@@ -76,11 +76,12 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <p id="status" role="status">טוען את הרשימה…</p>
 <div id="warn" role="alert" hidden></div>
 <div class="adder"><form id="form" autocomplete="off"><input id="add" aria-label="שם המוצר" placeholder="מה צריך לקנות?" maxlength="80" enterkeyhint="done"><button class="go">הוספה</button></form><div id="sug" hidden></div></div>
-<section id="help" aria-labelledby="ht" hidden><h2 id="ht">איך משתמשים ברשימה</h2><ul>
+<dialog id="help" aria-labelledby="ht"><h2 id="ht">מה אפשר לעשות כאן</h2><ul>
+<li><b>כותבים מוצר למעלה</b> ולוחצים ״הוספה״. הוא מופיע אצל כולם.</li>
 <li><b>נגיעה בשם של מוצר</b> פותחת אותו. שם רושמים כמות והערה<span class="ph">, ומוסיפים תמונה</span>.</li>
 <li class="ph"><b>נגיעה בתמונה</b> מגדילה אותה.</li>
 <li><b>נגיעה בריבוע</b> אומרת שקנינו. המוצר יורד מהרשימה אצל כולם.</li>
-<li><b>נגיעה במוצר ב״קנינו בעבר״</b> מחזירה אותו לרשימה.</li></ul><button class="go" id="ok">הבנתי</button></section>
+<li><b>נגיעה במוצר ב״קנינו בעבר״</b> מחזירה אותו לרשימה.</li></ul><button class="go" id="ok">הבנתי, לרשימה</button></dialog>
 <main>
 <section class="sheet" aria-label="מה לקנות"><p class="hint" id="tip" hidden></p><div id="list"></div></section>
 <section>
@@ -100,7 +101,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,guess} from "./departments.js?v=4";
+import {NAMES,ORDER,OTHER,guess} from "./departments.js?v=5";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
@@ -197,10 +198,11 @@ $('file').onchange=async()=>{const f=$('file').files[0],id=edit;$('file').value=
   try{const p=await shrink(f);if(edit===id){pic=p;showPic(p.thumb)}}catch{if(edit===id)showPic(pic?pic.thumb:pic===null?null:byId(id)?.thumb);photoMsg('לא הצלחתי לפתוח את התמונה. כדאי לנסות תמונה אחרת.')}finally{$('save').disabled=false}};
 const photoMsg=t=>{$('pmsg').textContent=t;$('pmsg').hidden=false};
 $('view').onclick=()=>$('view').close();$('view').onclose=()=>{$('view').dataset.id='';$('view').querySelector('img').removeAttribute('src')};
-const help=y=>{$('help').hidden=!y;try{y||(localStorage.helpSeen=PHOTOS?'2':'1')}catch{}};
+// The guide is a small window over the list: once on the first visit, later from the help button
+$('help').onclose=()=>{try{localStorage.helpSeen='3'}catch{}};
 document.querySelectorAll('.ph').forEach(e=>e.hidden=!PHOTOS);
-$('ok').onclick=()=>help(false);$('how').onclick=()=>{help($('help').hidden);if(!$('help').hidden)$('help').scrollIntoView({block:'nearest'})};
-try{$('help').hidden=localStorage.helpSeen===(PHOTOS?'2':'1')}catch{$('help').hidden=false}
+$('ok').onclick=()=>$('help').close();$('help').onclick=e=>{if(e.target===$('help'))$('help').close()};$('how').onclick=()=>$('help').showModal();
+try{if(localStorage.helpSeen!=='3')$('help').showModal()}catch{}
 $('cancel').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>edit=null;
 $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(/\s+/g,' ');if(!name)return;
@@ -239,7 +241,7 @@ else{
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='4';
+const V='5';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
   if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
