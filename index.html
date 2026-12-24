@@ -88,31 +88,20 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <div class="acts"><button class="go">שמירה</button><button type="button" id="cancel">ביטול</button><button type="button" id="del">מחיקה לגמרי</button></div></form></dialog>
 <script type="module">
 import {config} from "./config.js";
+import {NAMES,ORDER,OTHER,guess} from "./departments.js";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-// departments in the order they are shown, with words that place a product in them
-const CATS=[
-['ירקות ופירות','עגבני מלפפונ מלפפון בצל שום תפוח תפוחי בננ לימונ לימון אבוקדו חסה גזר פלפל חציל קישוא תפוז קלמנטינ ענב אבטיח מלון תות פטרוזיליה כוסברה שמיר נענע פטריות כרוב ברוקולי בטטה אגס אפרסק מנגו ירק פירות סלק תרד'],
-['מוצרי חלב וביצים','חלב גבינ קוטג יוגורט שמנת חמאה ביצ מעדן לבן לאבנה מוצרלה פרמזן צהובה בולגרית'],
-['בשר ודגים','עוף בשר דג דגים סלמון טונה הודו שניצל נקניק קבב המבורגר טחון פרגיות אמנון'],
-['לחם ומאפים','לחם לחמני פית חלה באגט טורטי מאפה עוגה בייגל'],
-['קפואים','קפוא גלידה ארטיק בצק מלוואח ג׳חנון'],
-['מזווה','אורז פסטה קמח סוכר מלח שמן קטשופ מיונז טחינה חומוס עדשים שעועית תירס רסק קורנפלקס דגני דבש ריבה קפה תה תבלין פפריקה כמון קינוח שוקולד פתיתים קוסקוס זיתים חומץ סויה'],
-['שתייה','מים סודה קולה מיץ בירה יין משקה זירו'],
-['חטיפים','במבה ביסלי חטיף עוגיות וופל אגוז שקדים קרקר פופקורן ציפס סוכריות מסטיק'],
-['ניקיון וטיפוח','סבון שמפו מרכך כביסה נייר מגבונ אקונומיקה אשפה ספוג דאודורנט משחת טישו כלים חיתול נוזל מברש'],
-['אחר','']];
-const OTHER=CATS.length-1;
-const guess=n=>{const w=n.split(/[\s"-]+/);
-  for(const own of [1,0]) for(const x of w) for(let c=0;c<OTHER;c++) if(CATS[c][1].split(' ').some(k=>own?x===k:k.length>2&&x.startsWith(k))) return c;
-  return OTHER};
 const BASE=['חלב','לחם','ביצים','גבינה צהובה','קוטג׳','עגבניות','מלפפונים','בצל','בננות','תפוחים','חזה עוף','אורז','פסטה','קפה','נייר טואלט','סבון כלים'];
 const norm=s=>s.trim().replace(/\s+/g,' ').replace(/['’`]/g,'׳').toLowerCase();
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const n=c.codePointAt(0);a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677)}return 'p'+(a>>>0).toString(36)+(b>>>0).toString(36)};
 let col=null,items=[],ready=false,edit=null,manage=false,all=false,sig='',lastT=0;
 const ticking=new Set;
+// A product filed under "other" by the app is looked up again; 99 means a person chose "other"
+const MINE=99, own=()=>items.filter(x=>NAMES[x.cat]&&x.cat!==OTHER&&x.cat!==guess(x.name)).map(x=>[x.name,x.cat]);
+let family=[];
+const dept=x=>x.cat===MINE?OTHER:NAMES[x.cat]&&x.cat!==OTHER?x.cat:guess(x.name,family);
 const byId=id=>items.find(x=>x.id===id), byName=n=>items.find(x=>norm(x.name)===norm(n));
 
 function toast(t,undo){clearTimeout(lastT);$('toast').hidden=false;$('toast').firstChild.textContent=t;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo()};lastT=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -136,7 +125,7 @@ function add(raw){const p=parse(raw);if(!p.name)return false;
     else{patch(old.id,{on:true,qty:p.qty||1,at:Date.now(),...(p.note&&{note:p.note})});toast(old.name+' חזר לרשימה')}
     return true}
   let id=hash(norm(p.name));if(byId(id))id=doc(col).id;
-  write(()=>setDoc(doc(col,id),{name:p.name,qty:p.qty||1,note:p.note||'',cat:guess(p.name),on:true,at:Date.now(),times:0}));
+  write(()=>setDoc(doc(col,id),{name:p.name,qty:p.qty||1,note:p.note||'',cat:guess(p.name,family),on:true,at:Date.now(),times:0}));
   return true}
 function tick(id){const x=byId(id);if(!x||ticking.has(id))return;ticking.add(id);draw();
   setTimeout(()=>{const was={on:true,times:x.times||0,at:x.at||0};
@@ -147,9 +136,9 @@ const CHECK='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-w
 const BASKET='<svg viewBox="0 0 130 100" aria-hidden="true"><path d="M52 44c-6-20 2-32 10-34 5 9 4 24 0 34z" fill="#4f9a3a"/><circle cx="84" cy="34" r="17" fill="#d63a24"/><path d="M84 18l-7 6h14z" fill="#4f9a3a"/><path d="M28 14l16-4 10 38H37z" fill="#e9a94f"/><path d="M33 22l10-3M36 32l10-3" stroke="#b87420" stroke-width="3"/><path d="M12 44h106l-12 48a6 6 0 0 1-6 4H30a6 6 0 0 1-6-4z" fill="#b87420"/><path d="M12 44h106l-3 12H15z" fill="#8f5715"/><path d="M42 62v26M65 62v26M88 62v26" stroke="#8f5715" stroke-width="5" stroke-linecap="round"/></svg>';
 function draw(){
   const s=JSON.stringify([items,ready,manage,all,[...ticking]]);if(s===sig)return;sig=s;
-  const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
+  family=own();const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
   if(ready||items.length)$('status').textContent=on.length===0?'':on.length===1?'מוצר אחד לקנות':on.length+' מוצרים לקנות';
-  $('list').innerHTML=on.length?CATS.map(([c],i)=>{const r=on.filter(x=>(CATS[x.cat]?+x.cat:OTHER)===i).sort((a,b)=>(a.at||0)-(b.at||0));
+  $('list').innerHTML=on.length?ORDER.map(i=>{const c=NAMES[i],r=on.filter(x=>dept(x)===i).sort((a,b)=>(a.at||0)-(b.at||0));
     return r.length?`<h3>${c}</h3><ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="עריכת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button></li>`).join('')}</ul>`:''}).join('')
    :ready?`<div class="empty">${BASKET}<p><strong>אין מה לקנות כרגע</strong>כותבים למעלה מוצר, והוא יופיע כאן אצל כולם.</p></div>`:'';
   $('pastBox').hidden=!off.length;$('past').classList.toggle('editing',manage);
@@ -162,11 +151,11 @@ function draw(){
 }
 function suggest(){const q=norm($('add').value);const r=q?items.filter(x=>!x.on&&norm(x.name).includes(q)).slice(0,5):[];
   $('sug').hidden=!r.length;$('sug').innerHTML=r.map(x=>`<button type="button" data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
-function open(id,v){const x=byId(id);if(!x)return;edit=id;v=v||[x.name,x.qty||1,x.note||'',CATS[x.cat]?x.cat:OTHER];
+function open(id,v){const x=byId(id);if(!x)return;edit=id;v=v||[x.name,x.qty||1,x.note||'',dept(x)];
   $('en').value=v[0];$('eq').value=v[1];$('eo').value=v[2];$('ec').value=v[3];$('dlg').showModal()}
 function back(id){const x=byId(id);if(x)add(x.name)}
 
-$('ec').innerHTML=CATS.map(([c],i)=>`<option value="${i}">${c}</option>`).join('');
+$('ec').innerHTML=ORDER.map(i=>`<option value="${i}">${NAMES[i]}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();if(add($('add').value)){$('add').value='';suggest()}$('add').focus()};
 $('add').oninput=suggest;
 $('add').onkeydown=e=>{if(e.key==='Escape')$('sug').hidden=true};
@@ -181,7 +170,10 @@ $('cancel').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>edit=null;
 $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(/\s+/g,' ');if(!name)return;
   const o=byName(name);if(o&&o.id!==edit){toast('כבר יש מוצר בשם '+o.name);$('dlg').close();return}
-  patch(edit,{name,qty:Math.min(999,Math.max(1,Math.round(+$('eq').value)||1)),note:$('eo').value.trim(),cat:+$('ec').value});$('dlg').close()};
+  const old=byId(edit),pick=+$('ec').value;
+  // left as it was: follow the new name; changed: a person's choice
+  const cat=!old||pick!==dept(old)?(pick===OTHER?MINE:pick):norm(name)!==norm(old.name)?guess(name,family):old.cat;
+  patch(edit,{name,qty:Math.min(999,Math.max(1,Math.round(+$('eq').value)||1)),note:$('eo').value.trim(),cat});$('dlg').close()};
 $('del').onclick=()=>{const x=byId(edit),id=edit;$('dlg').close();if(!x)return;const{id:_,...d}=x;
   write(()=>deleteDoc(doc(col,id)));toast(x.name+' נמחק',()=>write(()=>setDoc(doc(col,id),d)))};
 
