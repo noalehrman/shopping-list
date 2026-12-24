@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<title>רשימת קניות של הלרמנים</title>
+<title>רשימת קניות</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="רשימת קניות של הלרמנים"><meta name="theme-color" content="#ffd84d">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="רשימת קניות"><meta name="theme-color" content="#ffd84d">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
@@ -105,7 +105,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=8";
+import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=9";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
@@ -268,7 +268,7 @@ else{
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='8';
+const V='9';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
   if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
