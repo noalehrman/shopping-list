@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
-<title>רשימת קניות משפחתית</title>
+<title>רשימת קניות של הלרמנים</title>
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="קניות"><meta name="theme-color" content="#ffd84d">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="רשימת קניות של הלרמנים"><meta name="theme-color" content="#ffd84d">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
@@ -18,7 +18,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
 .awning{height:46px;background:repeating-linear-gradient(90deg,#d63a24 0 36px,#fff6e6 36px 72px);-webkit-mask:radial-gradient(circle at 18px 28px,#000 17.5px,#0000 18px) 0 0/36px 100% repeat-x,linear-gradient(#000 0 0) 0 0/100% 28px no-repeat;mask:radial-gradient(circle at 18px 28px,#000 17.5px,#0000 18px) 0 0/36px 100% repeat-x,linear-gradient(#000 0 0) 0 0/100% 28px no-repeat}
 .wrap{max-width:1080px;margin:auto;padding:0 16px 110px}
 header{display:flex;align-items:center;gap:12px;padding:14px 0 10px}
-h1{font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:800;margin:0;flex:1}
+h1{font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:800;margin:0;flex:1;text-wrap:balance}
 #share{background:var(--sheet);border-radius:22px;padding:0 18px;font-weight:500}
 #status{margin:0 0 10px;min-height:1.45em;font-weight:500}
 #warn{background:var(--sheet);border:2px solid var(--red);border-radius:14px;padding:12px 16px;margin:0 0 12px}
@@ -74,7 +74,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 </style></head><body>
 <div class="awning"></div>
 <div class="wrap">
-<header><h1>רשימת קניות</h1><button id="how" class="link">עזרה</button><button id="share">שיתוף</button></header>
+<header><h1>רשימת קניות של הלרמנים</h1><button id="how" class="link">עזרה</button><button id="share">שיתוף</button></header>
 <p id="status" role="status">טוען את הרשימה…</p>
 <div id="warn" role="alert" hidden></div>
 <div class="adder"><form id="form" autocomplete="off"><input id="add" aria-label="שם המוצר" placeholder="מה צריך לקנות?" maxlength="80" enterkeyhint="done"><button class="go">הוספה</button></form><div id="sug" hidden></div></div>
@@ -105,7 +105,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=7";
+import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=8";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
@@ -243,7 +243,7 @@ $('del').onclick=()=>{const x=byId(edit),id=edit;$('dlg').close();if(!x)return;c
   toast(x.name+' נמחק',()=>{clearTimeout(t);write(()=>setDoc(doc(col,id),d))})};
 
 $('share').onclick=async()=>{const url=location.href;
-  try{if(navigator.share)await navigator.share({title:'רשימת קניות',url});else{await navigator.clipboard.writeText(url);toast('הקישור הועתק. מי שמקבל אותו יכול לראות ולערוך את הרשימה.')}}
+  try{if(navigator.share)await navigator.share({title:'רשימת קניות של הלרמנים',url});else{await navigator.clipboard.writeText(url);toast('הקישור הועתק. מי שמקבל אותו יכול לראות ולערוך את הרשימה.')}}
   catch(e){if(e.name!=='AbortError')toast('אפשר להעתיק את הקישור משורת הכתובת')}};
 
 // the part after # is the family's key: it never reaches the web server
@@ -268,7 +268,7 @@ else{
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='7';
+const V='8';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
   if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
