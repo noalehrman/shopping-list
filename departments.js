@@ -30,9 +30,9 @@ const long=[...exact].filter(([k])=>k.length>=5&&!k.includes(' '));
 const near=(a,b)=>{if(Math.abs(a.length-b.length)>1||a[0]!==b[0])return false;let i=0;while(i<a.length&&a[i]===b[i])i++;
   const x=a.slice(i),y=b.slice(i);return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)||(x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2))};
 // Shops. Everything is bought in the supermarket, except what these words name. Add new shops only at the end.
-export const SHOPS=['הסופר','הגנב','נוי השדה','ספאר'];
+export const SHOPS=['הסופר','הגנב','נוי השדה','ספאר','חומוס אליהו'];
 // [shop, department the product must belong to, words]: strawberry yogurt is dairy, so it stays in the supermarket
-const PLACE=[[1,5,/(^| )חומצ( \S+)* בלסא?מי( |$)|^(בקבוק )?בלסא?מי( |$)/],[3,0,/(^| )(שרי|קיוימ?)( |$)/],[2,0,/(^| )תות(ימ|י)?( |$)/]];
+const PLACE=[[1,5,/(^| )חומצ( \S+)* בלסא?מי( |$)|^(בקבוק )?בלסא?מי( |$)/],[3,0,/(^| )(שרי|קיוימ?)( |$)/],[2,0,/(^| )תות(ימ|י)?( |$)/],[4,5,/(^| )אליהו( |$)/],[4,3,/(^| )פית(ה|ות)( |$)/]];
 // known: products whose shop someone chose: [name, shop]. The longest matching name wins
 export function guessShop(name,known=[]){
   const words=x=>clean(x).split(' ').filter(y=>!/^\d+%?$/.test(y)),n=words(name),s=n.map(stem);let best=null,size=0;
