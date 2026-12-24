@@ -34,6 +34,7 @@ main{display:grid;gap:22px;align-items:start}
 @media(min-width:860px){main{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
 .sheet{background:var(--sheet);border-radius:18px;padding:6px 16px 12px}
 h2{font-size:21px;margin:0;font-weight:700}
+h2.shop{font-size:18px;background:var(--chip);border-radius:12px;padding:8px 14px;margin:16px -6px 4px}h2.shop:first-child{margin-top:8px}
 h3{font-size:15px;color:var(--red);font-weight:700;margin:16px 0 2px}
 ul{list-style:none;margin:0;padding:0}
 #list li{display:flex;align-items:center;border-bottom:1px solid var(--line);transition:opacity .25s,transform .25s}
@@ -78,7 +79,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <div class="adder"><form id="form" autocomplete="off"><input id="add" aria-label="שם המוצר" placeholder="מה צריך לקנות?" maxlength="80" enterkeyhint="done"><button class="go">הוספה</button></form><div id="sug" hidden></div></div>
 <dialog id="help" aria-labelledby="ht"><h2 id="ht">מה אפשר לעשות כאן</h2><ul>
 <li><b>כותבים מוצר למעלה</b> ולוחצים ״הוספה״. הוא מופיע אצל כולם.</li>
-<li><b>נגיעה בשם של מוצר</b> פותחת אותו. שם רושמים כמות והערה<span class="ph">, ומוסיפים תמונה</span>.</li>
+<li><b>נגיעה בשם של מוצר</b> פותחת אותו. שם רושמים כמות והערה<span class="ph">, ומוסיפים תמונה</span>, וגם בוחרים איפה קונים.</li>
 <li class="ph"><b>נגיעה בתמונה</b> מגדילה אותה.</li>
 <li><b>נגיעה בריבוע</b> אומרת שקנינו. המוצר יורד מהרשימה אצל כולם.</li>
 <li><b>נגיעה במוצר ב״קנינו בעבר״</b> מחזירה אותו לרשימה.</li></ul><button class="go" id="ok">הבנתי, לרשימה</button></dialog>
@@ -96,12 +97,13 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <label for="eq">כמות</label><div class="qty"><button type="button" id="plus" aria-label="עוד אחד">+</button><input id="eq" type="number" min="1" max="999" inputmode="numeric"><button type="button" id="minus" aria-label="פחות אחד">−</button></div>
 <label for="eo">הערה</label><input id="eo" maxlength="120" placeholder="למשל 3%, 2 קילו, בלי סוכר">
 <div class="ph"><label for="pickpic">תמונה</label><div class="photo"><img id="ep" alt="" hidden><button type="button" id="pickpic">הוספת תמונה</button><button type="button" id="nopic" hidden>הסרה</button></div><input type="file" id="file" accept="image/*" aria-label="בחירת תמונה" hidden><p id="pmsg" class="hint" role="alert" hidden></p></div>
+<label for="es">איפה קונים</label><select id="es"></select>
 <label for="ec">מחלקה</label><select id="ec"></select>
 <div class="acts"><button class="go" id="save">שמירה</button><button type="button" id="cancel">ביטול</button><button type="button" id="del">מחיקה לגמרי</button></div></form></dialog>
 <dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,guess} from "./departments.js?v=5";
+import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=6";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
@@ -114,9 +116,12 @@ const PHOTOS=true;let pics=null,pic;
 let col=null,items=[],ready=false,edit=null,manage=false,all=false,sig='',lastT=0;
 const ticking=new Set;
 // A product filed under "other" by the app is looked up again; 99 means a person chose "other"
-const MINE=99, own=()=>items.filter(x=>NAMES[x.cat]&&x.cat!==OTHER&&x.cat!==guess(x.name)).map(x=>[x.name,x.cat]);
-let family=[];
-const dept=x=>x.cat===MINE?OTHER:NAMES[x.cat]&&x.cat!==OTHER?x.cat:guess(x.name,family);
+// cat also holds the shop when a person chose one: (shop+1)*1000 + department. Otherwise the shop follows the name
+const MINE=99, base=x=>x.cat%1000, chosen=x=>SHOPS[Math.floor(x.cat/1000)-1]?Math.floor(x.cat/1000)-1:null;
+const own=()=>items.filter(x=>NAMES[base(x)]&&base(x)!==OTHER&&base(x)!==guess(x.name)).map(x=>[x.name,base(x)]);
+let family=[],shops=[];
+const dept=x=>base(x)===MINE?OTHER:NAMES[base(x)]&&base(x)!==OTHER?base(x):guess(x.name,family);
+const shop=x=>chosen(x)??guessShop(x.name,shops);
 const byId=id=>items.find(x=>x.id===id), byName=n=>items.find(x=>norm(x.name)===norm(n));
 
 function toast(t,undo){clearTimeout(lastT);$('toast').hidden=false;$('toast').firstChild.textContent=t;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo()};lastT=setTimeout(()=>$('toast').hidden=true,6000)}
@@ -152,10 +157,12 @@ const BASKET='<svg viewBox="0 0 130 100" aria-hidden="true"><path d="M52 44c-6-2
 const isPic=s=>typeof s==='string'&&s.startsWith('data:image/jpeg;base64,');
 function draw(){
   const s=JSON.stringify([items,ready,manage,all,[...ticking]]);if(s===sig)return;sig=s;
-  family=own();const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
+  family=own();shops=items.filter(x=>chosen(x)!==null).map(x=>[x.name,chosen(x)]);const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
   if(ready||items.length)$('status').textContent=on.length===0?'':on.length===1?'מוצר אחד לקנות':on.length+' מוצרים לקנות';
-  $('list').innerHTML=on.length?ORDER.map(i=>{const c=NAMES[i],r=on.filter(x=>dept(x)===i).sort((a,b)=>(a.at||0)-(b.at||0));
-    return r.length?`<h3>${c}</h3><ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="פתיחת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button>${isPic(x.thumb)?`<button class="pic" data-v="${esc(x.id)}" aria-label="הגדלת התמונה של ${esc(x.name)}"><img src="${esc(x.thumb)}" alt=""></button>`:''}</li>`).join('')}</ul>`:''}).join('')
+  const rows=r=>`<ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="פתיחת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button>${isPic(x.thumb)?`<button class="pic" data-v="${esc(x.id)}" aria-label="הגדלת התמונה של ${esc(x.name)}"><img src="${esc(x.thumb)}" alt=""></button>`:''}</li>`).join('')}</ul>`;
+  // the supermarket is split into departments; the other shops are one short list each
+  $('list').innerHTML=on.length?SHOPS.map((n,s)=>{const deps=ORDER.map(i=>[i,on.filter(x=>shop(x)===s&&dept(x)===i).sort((a,b)=>(a.at||0)-(b.at||0))]).filter(d=>d[1].length);
+    return deps.length?`<h2 class="shop">לקנות מ${n}</h2>`+(s?rows(deps.flatMap(d=>d[1])):deps.map(([i,r])=>`<h3>${NAMES[i]}</h3>`+rows(r)).join('')):''}).join('')
    :ready?`<div class="empty">${BASKET}<p><strong>אין מה לקנות כרגע</strong>כותבים למעלה מוצר, והוא יופיע כאן אצל כולם.</p></div>`:'';
   $('tip').hidden=!on.length;$('tip').textContent=PHOTOS?'נגיעה בשם המוצר פותחת כמות, הערה ותמונה':'נגיעה בשם המוצר פותחת כמות והערה';
   $('pastBox').hidden=!off.length;$('past').classList.toggle('editing',manage);
@@ -168,8 +175,8 @@ function draw(){
 }
 function suggest(){const q=norm($('add').value);const r=q?items.filter(x=>!x.on&&norm(x.name).includes(q)).slice(0,5):[];
   $('sug').hidden=!r.length;$('sug').innerHTML=r.map(x=>`<button type="button" data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
-function open(id,v){const x=byId(id);if(!x)return;edit=id;v=v||[x.name,x.qty||1,x.note||'',dept(x)];
-  $('en').value=v[0];$('eq').value=v[1];$('eo').value=v[2];$('ec').value=v[3];pic=undefined;$('pmsg').hidden=true;showPic(x.thumb);$('dlg').showModal()}
+function open(id,v){const x=byId(id);if(!x)return;edit=id;v=v||[x.name,x.qty||1,x.note||'',dept(x),shop(x)];
+  $('en').value=v[0];$('eq').value=v[1];$('eo').value=v[2];$('ec').value=v[3];$('es').value=v[4];pic=undefined;$('pmsg').hidden=true;showPic(x.thumb);$('dlg').showModal()}
 // A photo is kept twice: a small one inside the product, shown in the list, and a larger one that loads on tap
 function showPic(t){const y=isPic(t);$('ep').hidden=$('nopic').hidden=!y;if(y)$('ep').src=t;else $('ep').removeAttribute('src');$('pickpic').textContent=y?'החלפת תמונה':'הוספת תמונה'}
 async function shrink(file){const u=URL.createObjectURL(file);try{const i=new Image;i.src=u;await i.decode();const W=i.naturalWidth,H=i.naturalHeight;
@@ -182,6 +189,7 @@ async function view(id){const x=byId(id);if(!x)return;const v=$('view'),i=v.quer
 function back(id){const x=byId(id);if(x)add(x.name)}
 
 $('ec').innerHTML=ORDER.map(i=>`<option value="${i}">${NAMES[i]}</option>`).join('');
+$('es').innerHTML=SHOPS.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
 $('form').onsubmit=e=>{e.preventDefault();if(add($('add').value)){$('add').value='';suggest()}$('add').focus()};
 $('add').oninput=suggest;
 $('add').onkeydown=e=>{if(e.key==='Escape')$('sug').hidden=true};
@@ -209,7 +217,8 @@ $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(
   const o=byName(name);if(o&&o.id!==edit){toast('כבר יש מוצר בשם '+o.name);$('dlg').close();return}
   const old=byId(edit),pick=+$('ec').value;
   // left as it was: follow the new name; changed: a person's choice
-  const cat=!old||pick!==dept(old)?(pick===OTHER?MINE:pick):norm(name)!==norm(old.name)?guess(name,family):old.cat;
+  const d=!old||pick!==dept(old)?(pick===OTHER?MINE:pick):norm(name)!==norm(old.name)&&base(old)!==MINE?guess(name,family):base(old);
+  const s=!old||+$('es').value!==shop(old)?+$('es').value:chosen(old),cat=s===null?d:(s+1)*1000+d;
   patch(edit,{name,qty:Math.min(999,Math.max(1,Math.round(+$('eq').value)||1)),note:$('eo').value.trim(),cat,...(pic&&{thumb:pic.thumb}),...(pic===null&&{thumb:deleteField()})});
   const id=edit;if(pic){const{data}=pic;write(()=>setDoc(doc(pics,id),{data}))}else if(pic===null)write(()=>deleteDoc(doc(pics,id)));$('dlg').close()};
 $('del').onclick=()=>{const x=byId(edit),id=edit;$('dlg').close();if(!x)return;const{id:_,...d}=x;
@@ -241,7 +250,7 @@ else{
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='5';
+const V='6';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
   if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
