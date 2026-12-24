@@ -62,17 +62,27 @@ label{display:block;font-weight:500;margin-top:14px}
 dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft);border-radius:12px;background:var(--sheet);padding:0 12px;margin-top:4px}
 .qty{display:flex;gap:8px;align-items:end}.qty button{width:48px;height:48px;flex:none;border-radius:12px;background:var(--chip);font-size:24px;font-weight:700}.qty input{text-align:center}
 .acts{display:flex;gap:8px;margin-top:20px}.acts .go{flex:1;height:48px}.acts button{padding:0 12px}
+#help{background:var(--chip);border-radius:18px;padding:14px 16px;margin:0 0 14px}#help ul{margin:8px 0 12px}#help li{padding:5px 0}#help .go{height:46px}
+.pic{flex:none;width:56px;height:56px;padding:0;margin-inline-start:6px}.pic img{width:48px;height:48px;object-fit:cover;border-radius:10px;display:block;margin:auto}
+.photo{display:flex;align-items:center;gap:8px;margin-top:4px}.photo img{width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none}.photo button{background:var(--chip);border-radius:12px;padding:0 16px;height:48px}.photo #nopic{background:none;color:var(--red);padding:0 6px}
+#view{width:min(720px,calc(100vw - 24px));padding:14px;text-align:center}#view img{max-width:100%;max-height:68vh;min-width:min(260px,100%);object-fit:contain;border-radius:12px;display:block;margin:0 auto 10px}#view p{margin:0 0 10px}#view .go{width:100%}
+#dlg{max-height:calc(100dvh - 24px);overflow:auto}
 #del{color:var(--red);font-weight:500}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="awning"></div>
 <div class="wrap">
-<header><h1>רשימת קניות</h1><button id="share">שיתוף</button></header>
+<header><h1>רשימת קניות</h1><button id="how" class="link">עזרה</button><button id="share">שיתוף</button></header>
 <p id="status" role="status">טוען את הרשימה…</p>
 <div id="warn" role="alert" hidden></div>
 <div class="adder"><form id="form" autocomplete="off"><input id="add" aria-label="שם המוצר" placeholder="מה צריך לקנות?" maxlength="80" enterkeyhint="done"><button class="go">הוספה</button></form><div id="sug" hidden></div></div>
+<section id="help" aria-labelledby="ht" hidden><h2 id="ht">איך משתמשים ברשימה</h2><ul>
+<li><b>נגיעה בשם של מוצר</b> פותחת אותו. שם רושמים כמות והערה<span class="ph">, ומוסיפים תמונה</span>.</li>
+<li class="ph"><b>נגיעה בתמונה</b> מגדילה אותה.</li>
+<li><b>נגיעה בריבוע</b> אומרת שקנינו. המוצר יורד מהרשימה אצל כולם.</li>
+<li><b>נגיעה במוצר ב״קנינו בעבר״</b> מחזירה אותו לרשימה.</li></ul><button class="go" id="ok">הבנתי</button></section>
 <main>
-<section class="sheet" aria-label="מה לקנות"><div id="list"></div></section>
+<section class="sheet" aria-label="מה לקנות"><p class="hint" id="tip" hidden></p><div id="list"></div></section>
 <section>
 <div id="pastBox" hidden><div class="bar"><h2>קנינו בעבר</h2><button class="link" id="mode" aria-pressed="false">עריכה</button></div>
 <p class="hint" id="hint">נגיעה במוצר מחזירה אותו לרשימה</p><div class="chips" id="past"></div><button class="link" id="more" hidden></button></div>
@@ -84,18 +94,22 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <label for="en">שם</label><input id="en" maxlength="80" required>
 <label for="eq">כמות</label><div class="qty"><button type="button" id="plus" aria-label="עוד אחד">+</button><input id="eq" type="number" min="1" max="999" inputmode="numeric"><button type="button" id="minus" aria-label="פחות אחד">−</button></div>
 <label for="eo">הערה</label><input id="eo" maxlength="120" placeholder="למשל 3%, 2 קילו, בלי סוכר">
+<div class="ph"><label for="pickpic">תמונה</label><div class="photo"><img id="ep" alt="" hidden><button type="button" id="pickpic">הוספת תמונה</button><button type="button" id="nopic" hidden>הסרה</button></div><input type="file" id="file" accept="image/*" aria-label="בחירת תמונה" hidden><p id="pmsg" class="hint" role="alert" hidden></p></div>
 <label for="ec">מחלקה</label><select id="ec"></select>
-<div class="acts"><button class="go">שמירה</button><button type="button" id="cancel">ביטול</button><button type="button" id="del">מחיקה לגמרי</button></div></form></dialog>
+<div class="acts"><button class="go" id="save">שמירה</button><button type="button" id="cancel">ביטול</button><button type="button" id="del">מחיקה לגמרי</button></div></form></dialog>
+<dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,guess} from "./departments.js?v=3";
+import {NAMES,ORDER,OTHER,guess} from "./departments.js?v=4";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const BASE=['חלב','לחם','ביצים','גבינה צהובה','קוטג׳','עגבניות','מלפפונים','בצל','בננות','תפוחים','חזה עוף','אורז','פסטה','קפה','נייר טואלט','סבון כלים'];
 const norm=s=>s.trim().replace(/\s+/g,' ').replace(/['’`]/g,'׳').toLowerCase();
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const n=c.codePointAt(0);a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677)}return 'p'+(a>>>0).toString(36)+(b>>>0).toString(36)};
+// photos need the matching Firestore rules, published in the console
+const PHOTOS=true;let pics=null,pic;
 let col=null,items=[],ready=false,edit=null,manage=false,all=false,sig='',lastT=0;
 const ticking=new Set;
 // A product filed under "other" by the app is looked up again; 99 means a person chose "other"
@@ -134,13 +148,15 @@ function tick(id){const x=byId(id);if(!x||ticking.has(id))return;ticking.add(id)
 
 const CHECK='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l5 5 9-12"/></svg>';
 const BASKET='<svg viewBox="0 0 130 100" aria-hidden="true"><path d="M52 44c-6-20 2-32 10-34 5 9 4 24 0 34z" fill="#4f9a3a"/><circle cx="84" cy="34" r="17" fill="#d63a24"/><path d="M84 18l-7 6h14z" fill="#4f9a3a"/><path d="M28 14l16-4 10 38H37z" fill="#e9a94f"/><path d="M33 22l10-3M36 32l10-3" stroke="#b87420" stroke-width="3"/><path d="M12 44h106l-12 48a6 6 0 0 1-6 4H30a6 6 0 0 1-6-4z" fill="#b87420"/><path d="M12 44h106l-3 12H15z" fill="#8f5715"/><path d="M42 62v26M65 62v26M88 62v26" stroke="#8f5715" stroke-width="5" stroke-linecap="round"/></svg>';
+const isPic=s=>typeof s==='string'&&s.startsWith('data:image/jpeg;base64,');
 function draw(){
   const s=JSON.stringify([items,ready,manage,all,[...ticking]]);if(s===sig)return;sig=s;
   family=own();const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
   if(ready||items.length)$('status').textContent=on.length===0?'':on.length===1?'מוצר אחד לקנות':on.length+' מוצרים לקנות';
   $('list').innerHTML=on.length?ORDER.map(i=>{const c=NAMES[i],r=on.filter(x=>dept(x)===i).sort((a,b)=>(a.at||0)-(b.at||0));
-    return r.length?`<h3>${c}</h3><ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="עריכת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button></li>`).join('')}</ul>`:''}).join('')
+    return r.length?`<h3>${c}</h3><ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="פתיחת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button>${isPic(x.thumb)?`<button class="pic" data-v="${esc(x.id)}" aria-label="הגדלת התמונה של ${esc(x.name)}"><img src="${esc(x.thumb)}" alt=""></button>`:''}</li>`).join('')}</ul>`:''}).join('')
    :ready?`<div class="empty">${BASKET}<p><strong>אין מה לקנות כרגע</strong>כותבים למעלה מוצר, והוא יופיע כאן אצל כולם.</p></div>`:'';
+  $('tip').hidden=!on.length;$('tip').textContent=PHOTOS?'נגיעה בשם המוצר פותחת כמות, הערה ותמונה':'נגיעה בשם המוצר פותחת כמות והערה';
   $('pastBox').hidden=!off.length;$('past').classList.toggle('editing',manage);
   $('past').innerHTML=(all?off:off.slice(0,40)).map(x=>`<button data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('');
   $('more').hidden=off.length<=40;$('more').textContent=all?'הצגת פחות':`הצגת כל ${off.length} המוצרים`;
@@ -152,7 +168,16 @@ function draw(){
 function suggest(){const q=norm($('add').value);const r=q?items.filter(x=>!x.on&&norm(x.name).includes(q)).slice(0,5):[];
   $('sug').hidden=!r.length;$('sug').innerHTML=r.map(x=>`<button type="button" data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
 function open(id,v){const x=byId(id);if(!x)return;edit=id;v=v||[x.name,x.qty||1,x.note||'',dept(x)];
-  $('en').value=v[0];$('eq').value=v[1];$('eo').value=v[2];$('ec').value=v[3];$('dlg').showModal()}
+  $('en').value=v[0];$('eq').value=v[1];$('eo').value=v[2];$('ec').value=v[3];pic=undefined;$('pmsg').hidden=true;showPic(x.thumb);$('dlg').showModal()}
+// A photo is kept twice: a small one inside the product, shown in the list, and a larger one that loads on tap
+function showPic(t){const y=isPic(t);$('ep').hidden=$('nopic').hidden=!y;if(y)$('ep').src=t;else $('ep').removeAttribute('src');$('pickpic').textContent=y?'החלפת תמונה':'הוספת תמונה'}
+async function shrink(file){const u=URL.createObjectURL(file);try{const i=new Image;i.src=u;await i.decode();const W=i.naturalWidth,H=i.naturalHeight;
+  const make=(w,h,sx,sy,sw,sh,q)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(i,sx,sy,sw,sh,0,0,w,h);return c.toDataURL('image/jpeg',q)};
+  const s=Math.min(W,H),k=Math.min(1,1000/Math.max(W,H));let data,q=.75;
+  do{data=make(Math.max(1,Math.round(W*k)),Math.max(1,Math.round(H*k)),0,0,W,H,q);q-=.15}while(data.length>4e5&&q>.2);
+  return{thumb:make(144,144,(W-s)/2,(H-s)/2,s,s,.65),data}}finally{URL.revokeObjectURL(u)}}
+async function view(id){const x=byId(id);if(!x)return;const v=$('view'),i=v.querySelector('img'),p=v.querySelector('p');i.src=x.thumb;i.alt=x.name;p.textContent=x.name+(x.note?', '+x.note:'');v.dataset.id=id;v.showModal();
+  try{const s=await getDoc(doc(pics,id));if(v.dataset.id===id&&isPic(s.data()?.data))i.src=s.data().data}catch{if(v.dataset.id===id)p.textContent+='. התמונה הגדולה תיטען כשיהיה אינטרנט'}}
 function back(id){const x=byId(id);if(x)add(x.name)}
 
 $('ec').innerHTML=ORDER.map(i=>`<option value="${i}">${NAMES[i]}</option>`).join('');
@@ -160,12 +185,22 @@ $('form').onsubmit=e=>{e.preventDefault();if(add($('add').value)){$('add').value
 $('add').oninput=suggest;
 $('add').onkeydown=e=>{if(e.key==='Escape')$('sug').hidden=true};
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!e.target.closest('.adder'))$('sug').hidden=true;if(!b)return;const d=b.dataset;
-  if(d.t)tick(d.t);else if(d.e)open(d.e);else if(d.b)add(d.b);
+  if(d.t)tick(d.t);else if(d.v)view(d.v);else if(d.e)open(d.e);else if(d.b)add(d.b);
   else if(d.p){if(manage&&b.parentNode.id==='past')open(d.p);else{back(d.p);if(b.parentNode.id==='sug'){$('add').value='';suggest();$('add').focus()}}}});
 $('mode').onclick=()=>{manage=!manage;draw()};
 $('more').onclick=()=>{all=!all;draw()};
 const step=n=>$('eq').value=Math.min(999,Math.max(1,(+$('eq').value||1)+n));
 $('plus').onclick=()=>step(1);$('minus').onclick=()=>step(-1);
+$('pickpic').onclick=()=>$('file').click();
+$('nopic').onclick=()=>{pic=null;showPic()};
+$('file').onchange=async()=>{const f=$('file').files[0],id=edit;$('file').value='';if(!f)return;$('pmsg').hidden=true;$('save').disabled=true;$('pickpic').textContent='רגע…';
+  try{const p=await shrink(f);if(edit===id){pic=p;showPic(p.thumb)}}catch{if(edit===id)showPic(pic?pic.thumb:pic===null?null:byId(id)?.thumb);photoMsg('לא הצלחתי לפתוח את התמונה. כדאי לנסות תמונה אחרת.')}finally{$('save').disabled=false}};
+const photoMsg=t=>{$('pmsg').textContent=t;$('pmsg').hidden=false};
+$('view').onclick=()=>$('view').close();$('view').onclose=()=>{$('view').dataset.id='';$('view').querySelector('img').removeAttribute('src')};
+const help=y=>{$('help').hidden=!y;try{y||(localStorage.helpSeen=PHOTOS?'2':'1')}catch{}};
+document.querySelectorAll('.ph').forEach(e=>e.hidden=!PHOTOS);
+$('ok').onclick=()=>help(false);$('how').onclick=()=>{help($('help').hidden);if(!$('help').hidden)$('help').scrollIntoView({block:'nearest'})};
+try{$('help').hidden=localStorage.helpSeen===(PHOTOS?'2':'1')}catch{$('help').hidden=false}
 $('cancel').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>edit=null;
 $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(/\s+/g,' ');if(!name)return;
@@ -173,9 +208,11 @@ $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(
   const old=byId(edit),pick=+$('ec').value;
   // left as it was: follow the new name; changed: a person's choice
   const cat=!old||pick!==dept(old)?(pick===OTHER?MINE:pick):norm(name)!==norm(old.name)?guess(name,family):old.cat;
-  patch(edit,{name,qty:Math.min(999,Math.max(1,Math.round(+$('eq').value)||1)),note:$('eo').value.trim(),cat});$('dlg').close()};
+  patch(edit,{name,qty:Math.min(999,Math.max(1,Math.round(+$('eq').value)||1)),note:$('eo').value.trim(),cat,...(pic&&{thumb:pic.thumb}),...(pic===null&&{thumb:deleteField()})});
+  const id=edit;if(pic){const{data}=pic;write(()=>setDoc(doc(pics,id),{data}))}else if(pic===null)write(()=>deleteDoc(doc(pics,id)));$('dlg').close()};
 $('del').onclick=()=>{const x=byId(edit),id=edit;$('dlg').close();if(!x)return;const{id:_,...d}=x;
-  write(()=>deleteDoc(doc(col,id)));toast(x.name+' נמחק',()=>write(()=>setDoc(doc(col,id),d)))};
+  write(()=>deleteDoc(doc(col,id)));const t=x.thumb&&setTimeout(()=>{if(!byId(id))write(()=>deleteDoc(doc(pics,id)))},7000);
+  toast(x.name+' נמחק',()=>{clearTimeout(t);write(()=>setDoc(doc(col,id),d))})};
 
 $('share').onclick=async()=>{const url=location.href;
   try{if(navigator.share)await navigator.share({title:'רשימת קניות',url});else{await navigator.clipboard.writeText(url);toast('הקישור הועתק. מי שמקבל אותו יכול לראות ולערוך את הרשימה.')}}
@@ -191,7 +228,7 @@ else if(!/^[\w-]{20,}$/.test(key)){$('status').textContent='';warn(BADLINK)}
 else{
   const db=initializeFirestore(initializeApp(config),{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
   if(config.emulator)connectFirestoreEmulator(db,'127.0.0.1',config.emulator);
-  col=collection(db,'lists',key,'items');
+  col=collection(db,'lists',key,'items');pics=collection(db,'lists',key,'photos');
   const slow=setTimeout(()=>{if(navigator.onLine)warn('עדיין אין חיבור לרשימה. מה שמוצג כאן אולי לא מעודכן.')},10000);
   onSnapshot(col,{includeMetadataChanges:true},s=>{const live=!s.metadata.fromCache;
     items=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>typeof x.name==='string');
@@ -202,9 +239,9 @@ else{
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='3';
+const V='4';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
-  if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
+  if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
 }
 </script></body></html>
