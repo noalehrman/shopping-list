@@ -5,10 +5,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="רשימת קניות"><meta name="theme-color" content="#ffd84d">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="modulepreload" href="config.js"><link rel="modulepreload" href="departments.js?v=10">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"><link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#10292c);--ink:light-dark(#2a1a12,#fdf3dc);--sheet:light-dark(#fff,#1a3b3f);--soft:light-dark(#6b5546,#b9cfca);--line:light-dark(#eee3d3,#2c5257);--red:light-dark(#c9301c,#ff8068);--on:light-dark(#fff,#2a0f08);--chip:light-dark(#fff0b8,#24494d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#ffd84d;--ink:#2a1a12;--sheet:#fff;--soft:#6b5546;--line:#eee3d3;--red:#c9301c;--on:#fff;--chip:#fff0b8}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10292c;--ink:#fdf3dc;--sheet:#1a3b3f;--soft:#b9cfca;--line:#2c5257;--red:#ff8068;--on:#2a0f08;--chip:#24494d}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 Rubik,Arial,sans-serif;overflow-x:clip}
@@ -85,7 +87,7 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <li><b>נגיעה בריבוע</b> אומרת שקנינו. המוצר יורד מהרשימה אצל כולם.</li>
 <li><b>נגיעה במוצר ב״קנינו בעבר״</b> מחזירה אותו לרשימה.</li></ul><button class="go" id="ok">הבנתי, לרשימה</button></dialog>
 <main>
-<section class="sheet" aria-label="מה לקנות"><p class="hint" id="tip" hidden></p><div id="list"></div></section>
+<section class="sheet" aria-label="מה לקנות"><p class="hint" id="wait" role="status" hidden></p><p class="hint" id="tip" hidden></p><div id="list"></div></section>
 <section>
 <div id="pastBox" hidden><div class="bar"><h2>קנינו בעבר</h2><button class="link" id="mode" aria-pressed="false">עריכה</button></div>
 <p class="hint" id="hint">נגיעה במוצר מחזירה אותו לרשימה</p><div class="chips" id="past"></div><button class="link" id="more" hidden></button></div>
@@ -103,11 +105,17 @@ dialog input,dialog select{width:100%;height:48px;border:1.5px solid var(--soft)
 <label for="ec">מחלקה</label><select id="ec"></select>
 <div class="acts"><button class="go" id="save">שמירה</button><button type="button" id="cancel">ביטול</button><button type="button" id="del">מחיקה לגמרי</button></div></form></dialog>
 <dialog id="view" aria-label="תמונת המוצר"><img alt=""><p></p><button class="go">סגירה</button></dialog>
+<script>
+// Works before the app has loaded, which can take long on a weak connection: a product added meanwhile is kept, not lost
+document.getElementById('form').onsubmit=function(e){e.preventDefault();var i=document.getElementById('add'),s=document.getElementById('status'),t=i.value.trim();if(!t)return;
+  try{var q=JSON.parse(localStorage.early||'[]');q.push(t);localStorage.early=JSON.stringify(q);i.value='';s.textContent='״'+t+'״ נשמר ויתווסף לרשימה כשהאתר יסיים להיטען.'}catch(x){s.textContent='האתר עוד נטען. כדאי לנסות שוב בעוד רגע.'}};
+var loading=setTimeout(function(){document.getElementById('status').textContent='החיבור לאינטרנט איטי והאתר עוד נטען. אפשר להמשיך לכתוב מוצרים.'},8000);
+</script>
 <script type="module">
 import {config} from "./config.js";
-import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=9";
+import {NAMES,ORDER,OTHER,SHOPS,guess,guessShop} from "./departments.js?v=10";
 import {initializeApp} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import {initializeFirestore,memoryLocalCache,persistentLocalCache,persistentMultipleTabManager,connectFirestoreEmulator,collection,doc,setDoc,updateDoc,deleteDoc,deleteField,getDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const BASE=['חלב','לחם','ביצים','גבינה צהובה','קוטג׳','עגבניות','מלפפונים','בצל','בננות','תפוחים','חזה עוף','אורז','פסטה','קפה','נייר טואלט','סבון כלים'];
@@ -115,6 +123,9 @@ const norm=s=>s.trim().replace(/\s+/g,' ').replace(/['’`]/g,'׳').toLowerCase(
 const hash=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(const c of s){const n=c.codePointAt(0);a=Math.imul(a^n,2654435761);b=Math.imul(b^n,1597334677)}return 'p'+(a>>>0).toString(36)+(b>>>0).toString(36)};
 // photos need the matching Firestore rules, published in the console
 const PHOTOS=true;let pics=null,pic;
+clearTimeout(loading);
+let bad=false,early=[];
+try{early=JSON.parse(localStorage.early||'[]')}catch{}
 let col=null,items=[],ready=false,edit=null,manage=false,all=false,sig='',lastT=0;
 const ticking=new Set;
 // A product filed under "other" by the app is looked up again; 99 means a person chose "other"
@@ -131,7 +142,9 @@ const shop=x=>chosen(x)??guessShop(x.name,shops);
 const byId=id=>items.find(x=>x.id===id), byName=n=>items.find(x=>norm(x.name)===norm(n));
 
 function toast(t,undo){clearTimeout(lastT);$('toast').hidden=false;$('toast').firstChild.textContent=t;const b=$('toast').lastChild;b.hidden=!undo;b.onclick=()=>{$('toast').hidden=true;undo()};lastT=setTimeout(()=>$('toast').hidden=true,6000)}
-function warn(t){$('warn').hidden=!t;$('warn').textContent=t||''}
+function warn(t){$('warn').hidden=!t;$('warn').textContent=t||'';if(t!==BADLINK)return;
+  bad=true;const b=document.createElement('button');b.className='link';b.textContent='הדבקת הקישור';$('warn').append(document.createElement('br'),b);
+  b.onclick=()=>{const m=(prompt('מדביקים כאן את הקישור מהוואטסאפ')||'').trim().match(/#([\w-]{20,})$/);if(m){if(location.hash==='#'+m[1])location.reload();else location.hash=m[1]}}}
 const BADLINK='הקישור לא מלא או לא נכון. צריך לפתוח את הקישור המלא שנשלח במשפחה.';
 // Firestore applies each change on this device at once and sends it when there is a connection
 function write(fn){fn().catch(e=>{if(e?.code==='permission-denied')warn(BADLINK);toast('השינוי לא נשמר. כדאי לנסות שוב.')})}
@@ -143,8 +156,12 @@ function parse(s){s=s.trim().replace(/\s+/g,' ');let m;
   if(m=s.match(/^(\d{1,3})\s(\D.*)$/)) return{name:m[2],qty:Math.max(1,+m[1])};
   if(m=s.match(/^(.+?)\s[x×X*]\s?(\d{1,3})$/)) return{name:m[1],qty:Math.max(1,+m[2])};
   return{name:s}}
+// Products added before the list arrived wait here, also if the page is closed
+const keep=()=>{try{localStorage.early=JSON.stringify(early)}catch{}};
+function release(){if(!early.length)return;const q=early;early=[];keep();q.forEach(add)}
 function add(raw){const p=parse(raw);if(!p.name)return false;
-  if(!ready){toast('עוד רגע, הרשימה עדיין נטענת');return false}
+  if(bad&&!ready){toast('המוצר לא נוסף, כי הקישור לא מלא');return false}
+  if(!ready){early.push(raw);keep();draw();return true}
   const old=byName(p.name);
   if(old){
     if(old.on){if(p.qty||p.note)patch(old.id,{...(p.qty&&{qty:p.qty}),...(p.note&&{note:p.note})});toast(old.name+(p.qty||p.note?' עודכן ברשימה':' כבר ברשימה'))}
@@ -162,7 +179,7 @@ const CHECK='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-w
 const BASKET='<svg viewBox="0 0 130 100" aria-hidden="true"><path d="M52 44c-6-20 2-32 10-34 5 9 4 24 0 34z" fill="#4f9a3a"/><circle cx="84" cy="34" r="17" fill="#d63a24"/><path d="M84 18l-7 6h14z" fill="#4f9a3a"/><path d="M28 14l16-4 10 38H37z" fill="#e9a94f"/><path d="M33 22l10-3M36 32l10-3" stroke="#b87420" stroke-width="3"/><path d="M12 44h106l-12 48a6 6 0 0 1-6 4H30a6 6 0 0 1-6-4z" fill="#b87420"/><path d="M12 44h106l-3 12H15z" fill="#8f5715"/><path d="M42 62v26M65 62v26M88 62v26" stroke="#8f5715" stroke-width="5" stroke-linecap="round"/></svg>';
 const isPic=s=>typeof s==='string'&&s.startsWith('data:image/jpeg;base64,');
 function draw(){
-  const s=JSON.stringify([items,extra,ready,manage,all,[...ticking]]);if(s===sig)return;sig=s;
+  const s=JSON.stringify([items,extra,early,ready,manage,all,[...ticking]]);if(s===sig)return;sig=s;
   family=own();shops=items.filter(x=>chosen(x)!==null).map(x=>[x.name,chosen(x)]);const on=items.filter(x=>x.on),off=items.filter(x=>!x.on).sort((a,b)=>(b.times||0)-(a.times||0)||(b.at||0)-(a.at||0));
   if(ready||items.length)$('status').textContent=on.length===0?'':on.length===1?'מוצר אחד לקנות':on.length+' מוצרים לקנות';
   const rows=r=>`<ul>${r.map(x=>`<li class="${ticking.has(x.id)?'done':''}"><button class="tick" data-t="${esc(x.id)}" aria-label="סימון ${esc(x.name)} כנקנה"><i>${CHECK}</i></button><button class="item" data-e="${esc(x.id)}" aria-label="פתיחת ${esc(x.name)}"><span><b>${esc(x.name)}</b>${x.note?`<small>${esc(x.note)}</small>`:''}</span>${x.qty>1?`<em>×${esc(x.qty)}</em>`:''}</button>${isPic(x.thumb)?`<button class="pic" data-v="${esc(x.id)}" aria-label="הגדלת התמונה של ${esc(x.name)}"><img src="${esc(x.thumb)}" alt=""></button>`:''}</li>`).join('')}</ul>`;
@@ -170,6 +187,7 @@ function draw(){
   $('list').innerHTML=on.length?places().map(({id:s,name:n})=>{const deps=ORDER.map(i=>[i,on.filter(x=>shop(x)===s&&dept(x)===i).sort((a,b)=>(a.at||0)-(b.at||0))]).filter(d=>d[1].length);
     return deps.length?`<h2 class="shop">לקנות מ${esc(n)}</h2>`+(s?rows(deps.flatMap(d=>d[1])):deps.map(([i,r])=>`<h3>${NAMES[i]}</h3>`+rows(r)).join('')):''}).join('')
    :ready?`<div class="empty">${BASKET}<p><strong>אין מה לקנות כרגע</strong>כותבים למעלה מוצר, והוא יופיע כאן אצל כולם.</p></div>`:'';
+  $('wait').hidden=!early.length;$('wait').textContent='מחכים לחיבור ויתווספו לבד: '+early.join(', ');
   $('tip').hidden=!on.length;$('tip').textContent=PHOTOS?'נגיעה בשם המוצר פותחת כמות, הערה ותמונה':'נגיעה בשם המוצר פותחת כמות והערה';
   $('pastBox').hidden=!off.length;$('past').classList.toggle('editing',manage);
   $('past').innerHTML=(all?off:off.slice(0,40)).map(x=>`<button data-p="${esc(x.id)}">${esc(x.name)}</button>`).join('');
@@ -223,7 +241,7 @@ $('view').onclick=()=>$('view').close();$('view').onclose=()=>{$('view').dataset
 $('help').onclose=()=>{try{localStorage.helpSeen='3'}catch{}};
 document.querySelectorAll('.ph').forEach(e=>e.hidden=!PHOTOS);
 $('ok').onclick=()=>$('help').close();$('help').onclick=e=>{if(e.target===$('help'))$('help').close()};$('how').onclick=()=>$('help').showModal();
-try{if(localStorage.helpSeen!=='3')$('help').showModal()}catch{}
+try{if(localStorage.helpSeen!=='3'&&!$('add').value&&document.activeElement!==$('add'))$('help').showModal()}catch{}
 $('cancel').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>edit=null;
 $('ef').onsubmit=e=>{e.preventDefault();const name=$('en').value.trim().replace(/\s+/g,' ');if(!name)return;
@@ -254,21 +272,29 @@ const net=()=>{if(!navigator.onLine)warn('אין אינטרנט כרגע. אפש
 if(!config.projectId){$('status').textContent='';warn('האתר עוד לא מחובר לשמירת הנתונים.')}
 else if(!/^[\w-]{20,}$/.test(key)){$('status').textContent='';warn(BADLINK)}
 else{
-  const db=initializeFirestore(initializeApp(config),{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
+  // Safari sometimes cannot open its storage. The list then works without a copy on the device
+  const stored=()=>new Promise(done=>{const end=y=>{clearTimeout(t);done(y)},t=setTimeout(()=>end(false),3000);
+    try{const q=indexedDB.open('probe');q.onsuccess=()=>{q.result.close();end(true)};q.onerror=()=>end(false)}catch{end(false)}});
+  stored().then(ok=>{
+  const db=initializeFirestore(initializeApp(config),{localCache:ok?persistentLocalCache({tabManager:persistentMultipleTabManager()}):memoryLocalCache()});
   if(config.emulator)connectFirestoreEmulator(db,'127.0.0.1',config.emulator);
   col=collection(db,'lists',key,'items');pics=collection(db,'lists',key,'photos');
+  let unsent=0;const UNSENT='השינויים האחרונים עוד לא נשלחו לשאר המשפחה, כי החיבור איטי. הם יישלחו לבד כשהחיבור ישתפר.';
   const slow=setTimeout(()=>{if(navigator.onLine)warn('עדיין אין חיבור לרשימה. מה שמוצג כאן אולי לא מעודכן.')},10000);
   onSnapshot(col,{includeMetadataChanges:true},s=>{const live=!s.metadata.fromCache;
     const all=s.docs.map(d=>({...d.data(),id:d.id})).filter(x=>typeof x.name==='string'),isShop=x=>/^shop-\d+$/.test(x.id);
     items=all.filter(x=>!isShop(x));extra=all.filter(isShop).sort((a,b)=>(a.at||0)-(b.at||0)).map(x=>({id:+x.id.slice(5),name:x.name}));
     if(live){clearTimeout(slow);if($('warn').textContent.startsWith('עדיין אין'))warn('')}
-    if(live||items.length)ready=true;draw()},
+    if(live||items.length)ready=true;draw();if(ready)release();
+    if(!s.metadata.hasPendingWrites){clearTimeout(unsent);unsent=0;if($('warn').textContent===UNSENT)warn('')}
+    else if(!unsent)unsent=setTimeout(()=>{if($('warn').hidden)warn(UNSENT)},8000)},
     e=>{clearTimeout(slow);ready=false;$('status').textContent='';warn(e.code==='permission-denied'?BADLINK:'החיבור לרשימה נותק. כדאי לסגור ולפתוח שוב.')});
+  draw()});
   addEventListener('online',net);addEventListener('offline',net);net();
 }
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 // An open copy replaces itself when the site was updated. Raise V, and ?v= above, with every update.
-const V='9';
+const V='10';
 const fresh=async()=>{try{const t=await (await fetch(location.pathname,{cache:'reload'})).text(),v=t.match(/const V='(\w+)'/)?.[1];
   if(v&&v!==V&&sessionStorage.getItem('v')!==v&&!$('dlg').open&&!$('view').open&&!$('add').value){sessionStorage.setItem('v',v);location.reload()}}catch{}};
 fresh();setInterval(fresh,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
